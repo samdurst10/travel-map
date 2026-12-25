@@ -501,6 +501,7 @@
     font-family:var(--font-mono); font-size:16px; border:2px solid var(--ink); border-radius:5px;
     background:#fff; padding:4px 6px; width:150px; color:var(--ink-deep);
   }
+  .panel input[readonly]{ background:var(--land); cursor:default; }
   .toggle-row{ display:flex; align-items:center; gap:8px; margin-top:8px; }
   .toggle-row span{ font-size:11px; font-weight:600; color:var(--ink); }
   .switch{
@@ -658,7 +659,7 @@
   <div id="controls">
     <div class="panel">
       <label for="travname">Traveler name</label>
-      <input type="text" id="travname" placeholder="e.g. Sam" maxlength="24">
+      <input type="text" id="travname" maxlength="24" autocomplete="off" readonly>
       <div class="toggle-row">
         <div class="switch" id="showtoggle"><div class="knob"></div></div>
         <span id="showtoggle-label">Showing: everyone</span>
@@ -744,7 +745,7 @@
 <dialog id="name-gate" aria-labelledby="gate-title" aria-describedby="gate-text">
   <form id="gate-form">
     <h2 id="gate-title">Who's traveling?</h2>
-    <p id="gate-text">Add your name so your pins stay separate from everyone else's.</p>
+    <p id="gate-text">Add your name so your pins stay separate from everyone else's. Check the spelling: you can't change it later.</p>
     <label for="gate-name">Your name</label>
     <input type="text" id="gate-name" placeholder="e.g. Sam" maxlength="24" autocomplete="off" required>
     <button type="submit">Open the map</button>
@@ -1524,17 +1525,15 @@ function touchDist(t){ return Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY
 ===================================================================== */
 const travInput = document.getElementById('travname');
 travInput.value = localStorage.getItem('travelmap_name') || "";
-travInput.addEventListener('input', ()=>{
-  localStorage.setItem('travelmap_name', travInput.value.trim());
-  renderPins();
-});
 
-/* Name popup: opens with the page (saved name filled in, so a shared device
-   can switch people) and can't be dismissed until there is a name. */
+/* Name popup: opens with the page until a name is submitted, then that name is
+   locked in this browser. Names saved before locking existed are filled in and
+   confirmed once. */
+const nameIsLocked = ()=> !!travInput.value.trim() && localStorage.getItem('travelmap_name_locked') === '1';
 const nameGate = document.getElementById('name-gate');
 const gateInput = document.getElementById('gate-name');
 function openNameGate(){
-  if (nameGate.open) return;
+  if (nameGate.open || nameIsLocked()) return;
   gateInput.value = travInput.value.trim();
   gateInput.setCustomValidity('');
   nameGate.showModal();
@@ -1552,11 +1551,12 @@ document.getElementById('gate-form').addEventListener('submit', (e)=>{
   }
   travInput.value = name;
   localStorage.setItem('travelmap_name', name);
+  localStorage.setItem('travelmap_name_locked', '1');
   nameGate.close();
   renderPins();
 });
-// Esc keeps the saved name; with no name, the popup comes straight back
-nameGate.addEventListener('close', ()=>{ if (!travInput.value.trim()) openNameGate(); });
+// Esc can't skip it: until a name is locked in, the popup comes straight back
+nameGate.addEventListener('close', openNameGate);
 
 const showToggle = document.getElementById('showtoggle');
 const showLabel = document.getElementById('showtoggle-label');
