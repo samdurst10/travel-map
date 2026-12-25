@@ -587,6 +587,13 @@
   #page-footer .footer-dot{ margin:0 6px; }
 
   @media (max-width:640px){
+    /* thin frame so the globe gets nearly the full width of a phone */
+    #page{ inset:3px; border-width:3px; box-shadow:0 0 0 3px var(--paper); }
+    #page::before{ inset:4px 4px 18px; border-width:1px; }
+    #map-viewport{ left:6px; right:6px; bottom:20px; }
+    #cartouche{ top:14px; }
+    #compass{ left:14px; bottom:28px; }
+    #help-icon{ right:14px; bottom:28px; }
     #cartouche h1{ font-size:16px; }
     #controls{ top:auto; bottom:70px; right:10px; gap:6px; max-width:58vw; }
     #hint{ display:none; }
@@ -902,8 +909,10 @@ let viewportSizeFactor = 1;
 function fitProjection(){
   const w = viewport.clientWidth, h = viewport.clientHeight;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  baseScale = Math.min(w, h) / 2 * 0.8;
-  projection.translate([w/2, h/2]);
+  // phones: fill more of the width, and sit a little higher to clear the panels
+  const phone = window.matchMedia('(max-width:640px)').matches;
+  baseScale = Math.min(w, h) / 2 * (phone ? 0.94 : 0.8);
+  projection.translate([w/2, h * (phone ? 0.42 : 0.5)]);
   viewportSizeFactor = Math.max(0.24, Math.min(1.6, Math.min(w, h) / REFERENCE_VIEWPORT_DIM));
 }
 
