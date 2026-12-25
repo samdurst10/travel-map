@@ -436,6 +436,38 @@
   }
 
   /* ---------------------------------------------------------------- */
+  /* Name popup (shown on page open, and before pinning with no name)  */
+  /* ---------------------------------------------------------------- */
+  #name-gate{
+    width:min(340px, 88vw); padding:22px 24px 24px;
+    background: var(--card); color: var(--ink-deep);
+    border:3px solid var(--ink-deep); border-radius:12px;
+    box-shadow: 0 0 0 5px var(--card), 0 0 0 8px var(--red), 0 18px 44px rgba(0,0,0,0.5);
+    font-family: var(--font-body); text-align:center;
+  }
+  #name-gate::backdrop{ background: rgba(16,34,44,0.6); }
+  #name-gate h2{
+    margin:0 0 6px; font-family:var(--font-display); font-weight:400;
+    font-size:22px; line-height:1.2; color:var(--red);
+  }
+  #name-gate p{ margin:0 0 14px; font-size:14px; font-weight:500; line-height:1.4; }
+  #name-gate label{
+    display:block; text-align:left; margin-bottom:3px;
+    font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink);
+  }
+  #name-gate input{
+    width:100%; padding:9px 10px; font-family:var(--font-mono); font-size:16px;
+    background:#fff; color:var(--ink-deep); border:2px solid var(--ink); border-radius:6px;
+  }
+  #name-gate button{
+    width:100%; margin-top:12px; padding:11px; cursor:pointer;
+    font-family:var(--font-body); font-weight:700; font-size:15px;
+    background:var(--red); color:#fff; border:2px solid var(--red-deep); border-radius:8px;
+  }
+  #name-gate button:hover{ filter:brightness(1.06); }
+  #name-gate input:focus-visible, #name-gate button:focus-visible{ outline:3px solid var(--gold); outline-offset:2px; }
+
+  /* ---------------------------------------------------------------- */
   /* Control cluster                                                   */
   /* ---------------------------------------------------------------- */
   #controls{
@@ -708,6 +740,16 @@
     <span id="footer-clock"></span><span class="footer-dot">·</span><span>Sam Durst | 2026</span>
   </div>
 </div>
+
+<dialog id="name-gate" aria-labelledby="gate-title" aria-describedby="gate-text">
+  <form id="gate-form">
+    <h2 id="gate-title">Who's traveling?</h2>
+    <p id="gate-text">Add your name so your pins stay separate from everyone else's.</p>
+    <label for="gate-name">Your name</label>
+    <input type="text" id="gate-name" placeholder="e.g. Sam" maxlength="24" autocomplete="off" required>
+    <button type="submit">Open the map</button>
+  </form>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
@@ -1486,6 +1528,36 @@ travInput.addEventListener('input', ()=>{
   localStorage.setItem('travelmap_name', travInput.value.trim());
   renderPins();
 });
+
+/* Name popup: opens with the page (saved name filled in, so a shared device
+   can switch people) and can't be dismissed until there is a name. */
+const nameGate = document.getElementById('name-gate');
+const gateInput = document.getElementById('gate-name');
+function openNameGate(){
+  if (nameGate.open) return;
+  gateInput.value = travInput.value.trim();
+  gateInput.setCustomValidity('');
+  nameGate.showModal();
+  gateInput.focus();
+  gateInput.select();
+}
+gateInput.addEventListener('input', ()=> gateInput.setCustomValidity(''));
+document.getElementById('gate-form').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const name = gateInput.value.trim();
+  if (!name){ // "required" lets spaces through
+    gateInput.setCustomValidity('Please enter your name.');
+    gateInput.reportValidity();
+    return;
+  }
+  travInput.value = name;
+  localStorage.setItem('travelmap_name', name);
+  nameGate.close();
+  renderPins();
+});
+// Esc keeps the saved name; with no name, the popup comes straight back
+nameGate.addEventListener('close', ()=>{ if (!travInput.value.trim()) openNameGate(); });
+
 const showToggle = document.getElementById('showtoggle');
 const showLabel = document.getElementById('showtoggle-label');
 let showMineOnly = localStorage.getItem('travelmap_mineonly') !== '0';
@@ -1763,7 +1835,8 @@ function openNewPinCard(lon, lat, clientX, clientY){
   journal.classList.add('show');
   document.getElementById('np-cancel').onclick = closeJournal;
   document.getElementById('np-save').onclick = ()=>{
-    const traveler = travInput.value.trim() || "Anonymous";
+    const traveler = travInput.value.trim();
+    if (!traveler){ openNameGate(); return; } // card stays open, nothing typed is lost
     const pin = {
       traveler,
       lat, lng: lon,
@@ -1780,7 +1853,7 @@ function openViewPinCard(p, clientX, clientY){
   positionJournal(clientX, clientY);
   journalBody.innerHTML = `
     <h2>${escapeHtml(p.label||'Untitled')}</h2>
-    <div class="meta">${p.traveler||'unknown'} · ${escapeHtml(p.visited_date||'')}</div>
+    <div class="meta">${escapeHtml(p.traveler||'unknown')} · ${escapeHtml(p.visited_date||'')}</div>
     <div class="readonly-note">${escapeHtml(p.note||'')}</div>
     <div class="row">
       <button id="vp-close">Close</button>
@@ -1859,6 +1932,7 @@ setInterval(updateFooterClock, 30000);
 fitProjection();
 redraw();
 loadPins();
+openNameGate();
 </script>
 </body>
 </html>
